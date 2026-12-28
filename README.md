@@ -7,6 +7,8 @@
 
 📦 **Dataset lengkap + semua hasil pelatihan (zip, ±360 MB):** [Google Drive](https://drive.google.com/file/d/1uOJMaHtEaopq6ZHJmBQT0fax8ybjJTef/view?usp=sharing)
 
+> **Pembaruan Pertemuan 9 (MLflow):** setelah FPS diukur di CPU laptop, model champion adalah **E4_epochs60**. Bagian 1–7 adalah laporan PJ1 awal, saat model terpilih masih E3. Hasil MLflow ada di [bagian 8](#8-pencatatan-eksperimen-dengan-mlflow-pertemuan-9).
+
 > Catatan: target kinerja dan pipeline di bagian 2–3 adalah **rancangan usulan** pada tahap konsep. Nilainya akan disesuaikan setelah perangkat keras robot final ditetapkan bersama kelompok.
 
 ---
@@ -146,21 +148,74 @@ Pada data test (99 gambar, 186 objek), mAP50-95 = 0.380. Angka ini dekat dengan 
 3. Kelas tersulit adalah plastik, karena bentuknya tidak tetap, bukan karena kekurangan data.
 
 Eksperimen berikutnya (satu perubahan per eksperimen):
-- **E4: `epochs=60`**, karena kurva mAP val masih naik di epoch 30.
+- **E4: `epochs=60`**, karena kurva mAP val masih naik di epoch 30. **(Sudah dikerjakan, lihat bagian 8.)**
 - **dataset_v2:** tambahkan foto dari kamera robot sendiri, di lantai atau lingkungan tempat robot akan dipakai. TACO diambil dengan kamera HP dari berbagai sudut, sedangkan robot melihat dari posisi tetap. Perbedaan kondisi ini perlu ditutup dengan data sendiri.
 - Pertimbangkan menggabungkan "Other plastic" ke kelas plastik, supaya sampah plastik yang mirip tidak dihitung sebagai FP.
 
-## 8. Isi repository
+## 8. Pencatatan eksperimen dengan MLflow (Pertemuan 9)
+Semua eksperimen PJ1 dicatat ke MLflow dengan `08_catat_mlflow.py` tanpa melatih ulang, lalu ditambah satu eksperimen baru, E4. Experiment: `pj1-4222411053`, isinya tersimpan di `mlflow.db`.
+
+### a. Eksperimen E4
+E4_epochs60 = E1_pretrained dengan **satu perubahan**: `epochs` 30 → 60. Pengaturan lain tetap sama (yolo26n.pt, imgsz 416, batch 16, seed 0).
+
+![E4 results](hasil_praktik/E4_epochs60/results.png)
+
+### b. Perbandingan semua run
+FPS diukur di CPU laptop, 50 gambar val satu per satu (batch 1). Batas kecepatan memakai aturan relatif panduan: minimal 80% dari run tercepat, yaitu 19,49 × 0,8 = **15,59 FPS**.
+
+| Run | Perubahan | mAP50 | mAP50-95 | P | R | FPS (CPU) | Latency (ms) | % run tercepat | Lolos kecepatan |
+|---|---|---|---|---|---|---|---|---|---|
+| E1_pretrained | – (baseline) | 0.431 | 0.302 | 0.514 | 0.445 | 15.38 | 65.0 | 79% | tidak |
+| E2_scratch | bobot acak | 0.113 | 0.052 | 0.187 | 0.224 | 19.49 | 51.3 | 100% | ya |
+| E3_tuning | imgsz=640 | 0.485 | **0.359** | 0.508 | 0.549 | 11.67 | 85.7 | 60% | tidak |
+| **E4_epochs60** | epochs=60 | 0.440 | **0.305** | 0.532 | 0.453 | **18.46** | 54.2 | 95% | **ya** |
+
+**Tangkapan layar Compare**
+
+![Compare: run details](docs/mlflow/1_compare_run_details.png)
+
+![Compare: parameter](docs/mlflow/2_compare_parameters.png)
+
+![Compare: metrik FPS dan latency](docs/mlflow/3_compare_metrics_fps.png)
+
+![Compare: metrik mAP](docs/mlflow/4_compare_metrics_map.png)
+
+Urutan kolom pada tangkapan layar: E4, E3, E2, E1.
+
+### c. Model champion: E4_epochs60
+![Run champion dengan tag stage = champion](docs/mlflow/5_champion_E4.png)
+
+Champion yang dipilih adalah **E4_epochs60**. Run tercepat adalah E2_scratch (19,49 FPS), sehingga batas kecepatannya 15,59 FPS. E4 memenuhi batas itu dengan 18,46 FPS dan memiliki mAP50-95 val tertinggi di antara run yang lolos, yaitu 0,3052. E3_tuning lebih akurat (0,3589), tetapi hanya mencapai 11,67 FPS sehingga tidak lolos.
+
+### d. Catatan
+- Kenaikan mAP50-95 E4 dari E1 sangat kecil (0,3018 → 0,3052), jadi menambah epoch saja belum banyak membantu. Menaikkan imgsz ke 640 memberi kenaikan lebih besar (0,3589), tetapi menurunkan kecepatan.
+- E1 dan E4 memakai arsitektur dan imgsz yang sama, jadi selisih FPS keduanya kemungkinan berasal dari variasi beban laptop. Pada pengukuran sebelumnya E1 mencapai 17,5 FPS. Kalaupun E1 lolos batas, E4 tetap terpilih karena mAP50-95-nya lebih tinggi.
+- FPS ini berlaku untuk CPU laptop. Kecepatan di perangkat robot masih perlu diukur.
+
+### e. Cara membuka hasil MLflow
+```
+pip install mlflow
+python -m mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+Buka http://127.0.0.1:5000, lalu pilih mode **Model training**. Repo ini memuat `mlflow.db` (parameter, metrik, tag). File artefak di `mlruns/` tidak diunggah, jadi tab Artifacts tidak bisa dibuka dari salinan repo.
+
+---
+
+## 9. Isi repository
 | File/folder | Isi |
 |---|---|
 | `README.md` | laporan ini |
 | `00_ambil_subset_taco.py` | program pengambil data TACO (pengganti program 00 COCO) |
 | `PJ1_Sampah_TACO_Colab.ipynb` | notebook Colab yang dijalankan dari awal sampai akhir |
-| `hasil_praktik_4222411053.txt` / `.csv` | tabel hasil otomatis dari program 06 |
+| `hasil_praktik_4222411053.txt` / `.csv` | tabel hasil otomatis dari program 06; baris E4 ditambahkan ke `.csv` |
 | `hasil_praktik/E1_pretrained/`, `E2_scratch/`, `E3_tuning/` | `results.png`, `results.csv`, `confusion_matrix.png`, kurva PR/F1, contoh prediksi val, `args.yaml` |
+| `hasil_praktik/E4_epochs60/` | hasil eksperimen E4 (`epochs=60`) |
+| `PJ1_E4_epochs60_Colab.ipynb` | notebook Colab untuk melatih E4 |
+| `mlflow.db` | catatan MLflow untuk E1–E4, termasuk tag champion |
+| `docs/mlflow/` | tangkapan layar Compare dan run champion |
 | [Google Drive](https://drive.google.com/file/d/1uOJMaHtEaopq6ZHJmBQT0fax8ybjJTef/view?usp=sharing) | zip lengkap: `dataset_v1/` (gambar, label, `data.yaml`), cek visual anotasi, semua hasil, dan **bobot model** (`weights/best.pt`, `last.pt`; tidak diunggah ke GitHub karena batas ukuran file) |
 
-Program 01–06 berasal dari materi kuliah RET503 dan dipakai tanpa diubah.
+Program 01–06 dan `08_catat_mlflow.py` berasal dari materi kuliah RET503 dan dipakai tanpa diubah.
 
 ## Referensi
 - Proença, P. F., & Simões, P. (2020). *TACO: Trash Annotations in Context for Litter Detection*. arXiv:2003.06975.

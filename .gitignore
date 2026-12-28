@@ -1,0 +1,9 @@
+# terlalu besar untuk GitHub
+dataset_v1/
+dataset_yolo/
+mlruns/
+weights/
+runs/
+*.zip
+*.pt
+__pycache__/
